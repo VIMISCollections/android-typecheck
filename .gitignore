@@ -27,3 +27,28 @@ lib/debugger/webix.js
 lib/debugger/css/webix.css
 doc/safe.pdf
 doc/icse-demo/main.pdf
+
+# APK analysis output
+apk_analysis/
+apk_results/
+
+# APK input files and decompiled content (too large for git)
+apk_files/
+
+# Compiled patcher
+Patcher.class
+
+# Patched JAR (regenerate with Patcher.java)
+lib/hybridroid_types_patched.jar
+
+# Cloned source repos
+sources/
+
+# Build output from sbt
+bin/
+
+# Java/Gradle user home cache
+.gradle/
+
+# OS
+Thumbs.db

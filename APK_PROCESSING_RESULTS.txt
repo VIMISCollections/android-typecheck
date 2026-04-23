@@ -1,0 +1,113 @@
+================================================================================
+APK PROCESSING RESULTS — FINAL
+Date: 2026-04-23
+================================================================================
+
+Tool: HybriDroid (lib/hybridroid_types_patched.jar) + WALA binary patch
+Flag: -noverify (required due to bytecode patch without StackMapTable update)
+
+================================================================================
+RESULTS PER APK
+================================================================================
+
+--- 1. ChromeXt-signed.apk ---
+  Size:   125 KB
+  Time:   ~30s
+  Status: COMPLETE
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  No addJavascriptInterface call-sites found. No JS bridge present.
+
+--- 2. jellyfin-android-v2.6.4-libre-debug.apk ---
+  Size:   42.9 MB (3 identical copies — same MD5)
+  Time:   ~60s
+  Status: COMPLETE
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  No addJavascriptInterface call-sites found. App uses ExoPlayer
+          (native media), not a WebView JS bridge.
+
+--- 3. app-full-release.apk (Home Assistant) ---
+  Size:   39.3 MB
+  Time:   ~90s
+  Status: COMPLETE
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  addJavascriptInterface IS present in smali (FrontendJsBridge,
+          WebViewActivity), but WALA call graph does not reach registration
+          site (registered from coroutine/lambda callback).
+  Manual: Bridge names found: "externalApp", <dynamic field>
+
+--- 4. app-debug-20250911_165508.apk (DiDi Dimina) ---
+  Size:   18.9 MB
+  Time:   ~54s
+  Status: PARTIAL — resource analysis aborted
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  WARNING: no R$string.smali file — resource analysis aborted.
+          addJavascriptInterface IS present (Bridge.smali, "DiminaRenderBridge")
+          but R$string is stripped from the APK (obfuscated/removed).
+
+--- 5. gplay-nextcloud-talk-23.0.0.apk (Nextcloud Talk) ---
+  Size:   122 MB
+  Time:   ~126s
+  Status: COMPLETE
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  addJavascriptInterface IS present in smali (WebViewFidoBridge,
+          WebViewWebauthnBridge), but WALA call graph does not reach
+          the private addJavascriptInterfaceToWebView() method called from
+          hardware security library callback.
+  Manual: Bridge names found: "fidobridgejava", "webauthnbridgejava"
+
+--- 6. app-gplay-debug.apk (Nextcloud Talk — built from source) ---
+  Size:   ~200 MB (unobfuscated debug build)
+  Time:   ~212s
+  Status: COMPLETE
+  Source: Cloned from github.com/nextcloud/talk-android, built with Gradle
+          (Java 17, GRADLE_USER_HOME=C:\gch, build time: 11m 58s)
+  Output: {"js2bridge":{},"classes":{}}
+  Notes:  SAME result as release APK despite no obfuscation.
+          Confirms: limitation is in WALA call graph depth, not obfuscation.
+
+================================================================================
+WALA PATCH DETAILS
+================================================================================
+
+  File patched:  com/ibm/wala/ssa/SSAInvokeInstruction.class
+  Patch tool:    Patcher.java (binary JAR patch)
+  Pattern:       0xA1 0x00 0x34 (if_icmplt +52 at offset 55 of getUse())
+  Replacement:   aload_0 + getfield #7 (this.exception) + ireturn + nop*44
+  Result:        Returns this.exception field value (always > 0) instead of
+                 throwing ArrayIndexOutOfBoundsException for Compose annotations
+
+================================================================================
+SUMMARY TABLE
+================================================================================
+
++------------------------------------------+----------+-------+----------------+
+| APK                                      | Bridge   | Crash | Notes          |
+|                                          | Detected | Free  |                |
++------------------------------------------+----------+-------+----------------+
+| ChromeXt-signed.apk                      | NO       | YES   | No bridge      |
+| jellyfin-android-v2.6.4-libre-debug.apk  | NO       | YES   | No bridge      |
+| app-full-release.apk (Home Assistant)    | NO       | YES   | Bridge exists  |
+| app-debug-20250911_165508.apk (DiDi)     | NO       | YES   | R$string gone  |
+| gplay-nextcloud-talk-23.0.0.apk          | NO       | YES   | Bridge exists  |
+| app-gplay-debug.apk (Nextcloud, source)  | NO       | YES   | Bridge exists  |
++------------------------------------------+----------+-------+----------------+
+
+Success rate (no crash):          6/6  (100%) — after WALA patch
+Bridge detection rate:            0/6  (0%)   — tool limitation
+APKs with bridges (manual):       3/6  (50%)  — confirmed via smali search
+
+================================================================================
+CONCLUSION
+================================================================================
+
+The WALA patch resolves all crashes. HybriDroid runs to completion on all APKs.
+However, no JavaScript-Java bridges are detected because modern apps register
+bridges inside Kotlin lambdas, coroutines and library callbacks — patterns
+that WALA's static call graph traversal does not reach from app entry points.
+
+HybriDroid was designed for ~2016-era apps where bridge registration occurred
+directly in Activity.onCreate() with visible literal string constants.
+
+================================================================================
+Report: 2026-04-23
+================================================================================
